@@ -1,0 +1,25 @@
+name: r38pp1
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        default: 'https://www.emailnator.com/'
+      click:
+        default: ''
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe
+        env:
+          PROBE_URL: ${{ inputs.url }}
+          CLICK_TEXT: ${{ inputs.click }}
+        run: |
+          echo "RUNNER_IP: $(curl -s -m 10 https://api.ipify.org)"
+          mkdir -p work && cd work
+          npm init -y >/dev/null 2>&1
+          npm install puppeteer-core@23 >/dev/null 2>&1 || npm install puppeteer-core >/dev/null 2>&1
+          cp "$GITHUB_WORKSPACE/page_probe.js" ./run.js
+          xvfb-run -a -s "-screen 0 1366x900x24" node run.js 2>&1 | head -c 60000
