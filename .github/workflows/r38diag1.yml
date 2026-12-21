@@ -1,0 +1,51 @@
+name: r38diag1
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        default: ''
+      pw:
+        default: ''
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: net-diag
+        run: |
+          echo "RUNNER_IP: $(curl -s -m 10 https://api.ipify.org)"
+          echo "--- mail.gw ---"
+          curl -sS -m 15 -A "Mozilla/5.0" https://api.mail.gw/domains 2>&1 | head -c 800; echo
+          echo "--- mail.gw root ---"
+          curl -sS -m 15 -o /dev/null -w "%{http_code}\n" -A "Mozilla/5.0" https://mail.gw/ 2>&1
+          echo "--- mail.tm ---"
+          curl -sS -m 15 -A "Mozilla/5.0" https://api.mail.tm/domains 2>&1 | head -c 500; echo
+          echo "--- tempmail.plus ---"
+          curl -sS -m 15 -A "Mozilla/5.0" "https://tempmail.plus/api/mails?email=probe123@mailto.plus&limit=1" 2>&1 | head -c 200; echo
+          echo "--- maildrop ---"
+          curl -sS -m 15 -A "Mozilla/5.0" "https://api.maildrop.cc/graphql" -H 'Content-Type: application/json' -d '{"query":"query { domains }"}' 2>&1 | head -c 300; echo
+          echo "--- smtp ---"
+          python3 - <<'PY'
+          import socket
+          for host,rcpt in [('mx.smtp.is','x@euploading.com'),('mx.fex.plus','x@mailto.plus'),('mx.yandex.net','x@mail.gw'),('mx.maildrop.cc','x@maildrop.cc'),('smtp.yopmail.com','x@yopmail.com'),('mail.mailinator.com','x@mailinator.com'),('mail.tmail.io','x@tmail.io')]:
+              try:
+                  s=socket.create_connection((host,25),timeout=10)
+                  b=s.recv(300).decode('utf-8','replace').strip()
+                  s.sendall(b'EHLO probe.example\r\n'); s.recv(800)
+                  s.sendall(b'MAIL FROM:<probe@example.com>\r\n'); m=s.recv(300).decode('utf-8','replace').strip()
+                  s.sendall(('RCPT TO:<'+rcpt+'>\r\n').encode()); r=s.recv(300).decode('utf-8','replace').strip()
+                  s.close(); print(host,'|',b[:70],'|',m[:50],'|',r[:70])
+              except Exception as e:
+                  print(host,'| ERR',type(e).__name__,str(e)[:60])
+          PY
+      - name: node-diag
+        env:
+          REG_EMAIL: ${{ inputs.email }}
+          REG_PW: ${{ inputs.pw }}
+        run: |
+          mkdir -p work && cd work
+          npm init -y >/dev/null 2>&1
+          npm install puppeteer-core@23 >/dev/null 2>&1 || npm install puppeteer-core >/dev/null 2>&1
+          cp "$GITHUB_WORKSPACE/diag1.js" ./run38.js
+          xvfb-run -a -s "-screen 0 1366x900x24" node run38.js 2>&1 | head -c 60000
