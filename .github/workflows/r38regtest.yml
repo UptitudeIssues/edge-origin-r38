@@ -1,0 +1,35 @@
+name: r38regtest
+on:
+  workflow_dispatch:
+    inputs:
+      candidates:
+        default: ''
+      pw:
+        default: ''
+jobs:
+  regtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: mail-recon
+        run: |
+          echo "RUNNER_IP: $(curl -s -m 10 https://api.ipify.org)"
+          echo "--- mail.gw home ---"
+          curl -sS -m 15 -L -A "Mozilla/5.0" -D hdr_mgw.txt https://mail.gw/ -o mgw.html 2>&1 | head -c 100
+          head -5 hdr_mgw.txt; grep -o 'src="[^"]*"' mgw.html | head -5; grep -o 'api[^"'"'"' ]*' mgw.html | head -5
+          echo "--- tempmail.plus ---"
+          curl -sS -m 15 -L -A "Mozilla/5.0" https://tempmail.plus/ -o tmp.html 2>&1 | head -c 100
+          grep -oE '(mailto\.plus|fexpost\.com|fexbox\.org|fexdrop\.com|fexsend\.com|[a-z0-9.-]+\.(plus|com|org))' tmp.html | sort -u | head -20
+          echo "--- maildrop ---"
+          curl -sS -m 15 -A "Mozilla/5.0" "https://api.maildrop.cc/graphql" -H 'Content-Type: application/json' -d '{"query":"query { inbox(mailbox:\"r38probe\") { id } }"}' 2>&1 | head -c 300; echo
+      - name: regtest
+        env:
+          CANDIDATES: ${{ inputs.candidates }}
+          REG_PW: ${{ inputs.pw }}
+        run: |
+          mkdir -p work && cd work
+          npm init -y >/dev/null 2>&1
+          npm install puppeteer-core@23 turbo-stream@2 >/dev/null 2>&1 || npm install puppeteer-core turbo-stream@2 >/dev/null 2>&1
+          cp "$GITHUB_WORKSPACE/regtest.js" ./regtest.js
+          xvfb-run -a -s "-screen 0 1366x900x24" node regtest.js 2>&1 | head -c 60000
