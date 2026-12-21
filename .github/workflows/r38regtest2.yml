@@ -1,0 +1,33 @@
+name: r38regtest2
+on:
+  workflow_dispatch:
+    inputs:
+      candidates:
+        default: ''
+      pw:
+        default: ''
+jobs:
+  regtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: mail-recon
+        run: |
+          echo "RUNNER_IP: $(curl -s -m 10 https://api.ipify.org)"
+          echo "--- mailinator api ---"
+          curl -sS -m 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" "https://api.mailinator.com/api/v2/domains/public/inboxes/liamcarter8918" 2>&1 | head -c 400; echo
+          echo "--- mailinator www ---"
+          curl -sS -m 20 -L -o /dev/null -w "%{http_code} %{url_effective}\n" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131" "https://www.mailinator.com/v4/public/inboxes.jsp?to=liamcarter8918" 2>&1
+          echo "--- yopmail ---"
+          curl -sS -m 20 -L -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131" "https://yopmail.com/en/inbox?login=liamcarter8918" 2>&1 | head -c 300; echo
+      - name: regtest
+        env:
+          CANDIDATES: ${{ inputs.candidates }}
+          REG_PW: ${{ inputs.pw }}
+        run: |
+          mkdir -p work && cd work
+          npm init -y >/dev/null 2>&1
+          npm install puppeteer-core@23 turbo-stream@2 >/dev/null 2>&1 || npm install puppeteer-core turbo-stream@2 >/dev/null 2>&1
+          cp "$GITHUB_WORKSPACE/regtest.js" ./regtest.js
+          xvfb-run -a -s "-screen 0 1366x900x24" node regtest.js 2>&1 | head -c 60000
