@@ -1,0 +1,22 @@
+name: r38en3
+on:
+  workflow_dispatch:
+    inputs:
+      pw:
+        default: ''
+jobs:
+  en3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: en3
+        env:
+          REG_PW: ${{ inputs.pw }}
+        run: |
+          echo "RUNNER_IP: $(curl -s -m 10 https://api.ipify.org)"
+          mkdir -p work && cd work
+          npm init -y >/dev/null 2>&1
+          npm install puppeteer-core@23 turbo-stream@2 >/dev/null 2>&1 || npm install puppeteer-core turbo-stream@2 >/dev/null 2>&1
+          cp "$GITHUB_WORKSPACE/en3.js" ./run.js
+          xvfb-run -a -s "-screen 0 1366x900x24" node run.js 2>&1 | head -c 60000
